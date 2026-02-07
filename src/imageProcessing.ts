@@ -58,8 +58,14 @@ export function determineStrategy(metadata: ImageMetadata): ImageStrategy {
   return ImageStrategy.RASTER_OPTIMIZE
 }
 
-export function optimizeRasterImage(_buffer: Buffer, _metadata: ImageMetadata): Promise<Buffer> {
-  throw new Error('Not implemented')
+export async function optimizeRasterImage(input: Buffer, maxDimension = 768, quality = 85): Promise<Buffer> {
+  return sharp(input)
+    .resize(maxDimension, maxDimension, {
+      fit: 'inside',
+      withoutEnlargement: true,
+    })
+    .jpeg({ quality })
+    .toBuffer()
 }
 
 export function analyzeImage(_buffer: Buffer): Promise<ImageAnalysisResult> {
