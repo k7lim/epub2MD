@@ -20,8 +20,18 @@ export interface ImageAnalysisResult {
   confidence: number
 }
 
-export function extractMetadata(_buffer: Buffer): Promise<ImageMetadata> {
-  throw new Error('Not implemented')
+export async function extractMetadata(input: Buffer): Promise<ImageMetadata> {
+  const meta = await sharp(input).metadata()
+  const width = meta.width ?? 0
+  const height = meta.height ?? 0
+  const distinctColors = await countDistinctColors(input)
+  return {
+    dimensions: { width, height },
+    format: meta.format ?? 'unknown',
+    filesize: meta.size ?? input.length,
+    distinctColors,
+    aspectRatio: height > 0 ? width / height : 0,
+  }
 }
 
 export async function countDistinctColors(input: Buffer, sampleSize = 1000): Promise<number> {
