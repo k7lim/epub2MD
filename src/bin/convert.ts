@@ -4,7 +4,7 @@ import logger, { name } from '../logger'
 import _ from 'lodash'
 import { writeFileSync } from 'write-file-safe'
 
-import { analyzeImage, ImageStrategy, optimizeRasterImage, type ImageAnalysisResult } from '../imageProcessing'
+import { analyzeImage, generateCaption, ImageStrategy, optimizeRasterImage, type ImageAnalysisResult } from '../imageProcessing'
 import parseEpub from '../parseEpub'
 import type { Epub, TOCItem } from '../parseEpub'
 import { checkFileType, convertHTML, fixLinkPath, getClearFilename, getImageMimeType, getImageMimeTypeFromFormat, resolveHTMLId } from './helper'
@@ -307,17 +307,38 @@ export class Converter {
         }
       })
 
-      // Async pass: optimize collected images and replace placeholders
+      // Async pass: optimize collected images, generate captions, and replace placeholders
       for (const { placeholder, buffer } of pendingOptimizations) {
         try {
           const analysis = await analyzeImage(buffer)
           const optimized = await processImageByStrategy(buffer, analysis)
           const mimeType = getImageMimeTypeFromFormat(analysis.metadata.format)
-          content = content.replace(placeholder, `data:${mimeType};base64,${optimized.toString('base64')}`)
+          const dataUri = `data:${mimeType};base64,${optimized.toString('base64')}`
+
+          let altText = ''
+          if (this.generateCaptions) {
+            try {
+              const caption = await generateCaption(optimized)
+              if (caption) {
+                altText = `Caption: ${caption}`
+              }
+            } catch (e) {
+              logger.debug(`Caption generation failed, continuing without caption`)
+            }
+          }
+
+          // Replace the full ![alt](placeholder) pattern to update both alt text and URL
+          content = content.replace(
+            new RegExp(`!\\[([^\\]]*)\\]\\(${placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`),
+            `![${altText}](${dataUri})`
+          )
         } catch (e) {
           logger.warn(`Image optimization failed, falling back to original`)
           const mimeType = 'image/png'
-          content = content.replace(placeholder, `data:${mimeType};base64,${buffer.toString('base64')}`)
+          content = content.replace(
+            new RegExp(`!\\[([^\\]]*)\\]\\(${placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`),
+            `![](data:${mimeType};base64,${buffer.toString('base64')})`
+          )
         }
       }
 
