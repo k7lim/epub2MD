@@ -73,6 +73,19 @@ export function checkFileType(filepath: string) {
   }
 }
 
+export function getImageMimeType(filepath: string): string {
+  const ext = extname(filepath).toLowerCase()
+  const mimeTypes: Record<string, string> = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+    '.svg': 'image/svg+xml',
+  }
+  return mimeTypes[ext] || 'application/octet-stream'
+}
+
 export function resolveHTMLId(fileName: string) {
   return fileName.replace(/\.x?html?(?:.*)/, '')
 }
