@@ -51,8 +51,11 @@ export async function countDistinctColors(input: Buffer, sampleSize = 1000): Pro
   return colors.size
 }
 
-export function determineStrategy(_metadata: ImageMetadata): ImageStrategy {
-  throw new Error('Not implemented')
+export function determineStrategy(metadata: ImageMetadata): ImageStrategy {
+  if (metadata.format === 'svg') return ImageStrategy.KEEP_AS_IS
+  if (metadata.filesize > 1_000_000 || metadata.distinctColors > 10_000) return ImageStrategy.RASTER_OPTIMIZE
+  if (metadata.distinctColors < 256 && metadata.filesize < 200_000) return ImageStrategy.CONVERT_TO_SVG
+  return ImageStrategy.RASTER_OPTIMIZE
 }
 
 export function optimizeRasterImage(_buffer: Buffer, _metadata: ImageMetadata): Promise<Buffer> {
