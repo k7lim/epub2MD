@@ -4,10 +4,10 @@ import logger, { name } from '../logger'
 import _ from 'lodash'
 import { writeFileSync } from 'write-file-safe'
 
-import { analyzeImage, generateCaption, ImageStrategy, optimizeRasterImage, type ImageAnalysisResult } from '../imageProcessing'
+import { optimizeForLLM, getImageMimeType } from 'img4llm'
 import parseEpub from '../parseEpub'
 import type { Epub, TOCItem } from '../parseEpub'
-import { checkFileType, convertHTML, fixLinkPath, getClearFilename, getImageMimeType, getImageMimeTypeFromFormat, resolveHTMLId } from './helper'
+import { checkFileType, convertHTML, fixLinkPath, getClearFilename, resolveHTMLId } from './helper'
 import { matchTOC } from '../utils'
 import parseHref from '../parseLink'
 import { Commands, type CommandType } from './cli'
@@ -28,18 +28,6 @@ interface RunOptions {
   optimizeImages: boolean
   generateCaptions: boolean
   mergedFilename?: string
-}
-
-async function processImageByStrategy(buffer: Buffer, analysis: ImageAnalysisResult): Promise<Buffer> {
-  switch (analysis.strategy) {
-    case ImageStrategy.RASTER_OPTIMIZE:
-      return optimizeRasterImage(buffer)
-    case ImageStrategy.CONVERT_TO_SVG:
-      logger.info('SVG conversion not yet implemented, falling back to raster optimization')
-      return optimizeRasterImage(buffer)
-    case ImageStrategy.KEEP_AS_IS:
-      return buffer
-  }
 }
 
 export class Converter {
@@ -310,27 +298,10 @@ export class Converter {
       // Async pass: optimize collected images, generate captions, and replace placeholders
       for (const { placeholder, buffer } of pendingOptimizations) {
         try {
-          const analysis = await analyzeImage(buffer)
-          const optimized = await processImageByStrategy(buffer, analysis)
-          // optimizeRasterImage always outputs JPEG; only KEEP_AS_IS preserves original format
-          const mimeType = analysis.strategy === ImageStrategy.KEEP_AS_IS
-            ? getImageMimeTypeFromFormat(analysis.metadata.format)
-            : 'image/jpeg'
-          const dataUri = `data:${mimeType};base64,${optimized.toString('base64')}`
+          const result = await optimizeForLLM(buffer, { generateCaption: this.generateCaptions })
+          const dataUri = `data:${result.mimeType};base64,${result.buffer.toString('base64')}`
+          const altText = result.caption ? `Caption: ${result.caption}` : ''
 
-          let altText = ''
-          if (this.generateCaptions) {
-            try {
-              const caption = await generateCaption(optimized)
-              if (caption) {
-                altText = `Caption: ${caption}`
-              }
-            } catch (e) {
-              logger.debug(`Caption generation failed, continuing without caption`)
-            }
-          }
-
-          // Replace the full ![alt](placeholder) pattern to update both alt text and URL
           content = content.replace(
             new RegExp(`!\\[([^\\]]*)\\]\\(${placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`),
             `![${altText}](${dataUri})`
