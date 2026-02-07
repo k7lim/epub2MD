@@ -21,6 +21,7 @@ export const Commands = {
   localize: 'localize',
   embedImages: 'embed-images',
   optimizeImages: 'optimize-images',
+  generateCaptions: 'generate-captions',
 } as const
 
 export type CommandType = (typeof Commands)[keyof typeof Commands]
@@ -49,6 +50,11 @@ const commands: [CommandType, string, (boolean | string)?][] = [
   [
     Commands.optimizeImages,
     'Optimize images for LLM consumption',
+    false,
+  ],
+  [
+    Commands.generateCaptions,
+    'Generate image captions using ollama (requires ollama with qwen3-vl:4b)',
     false,
   ],
 ]
@@ -116,6 +122,7 @@ if (!hasRun && flags[Commands.unzip]) {
         localize: false,
         embedImages: false,
         optimizeImages: false,
+        generateCaptions: false,
       })
       .then((outDir) => {
         logger.info(`Unzip successful! output: ${outDir}`)
@@ -228,6 +235,9 @@ async function run(cmd: CommandType) {
     // Check whether to optimize images for LLM consumption
     const optimizeImages = flags.optimizeImages === true
 
+    // Check whether to generate image captions using ollama
+    const generateCaptions = flags.generateCaptions === true
+
     // Process multiple files if wildcards were expanded
     if (epubFiles.length > 1) {
       logger.info(`Found ${epubFiles.length} files matching pattern "${epubPath}"`)
@@ -250,6 +260,7 @@ async function run(cmd: CommandType) {
           localize,
           embedImages,
           optimizeImages,
+          generateCaptions,
         })
 
         // If direct merge, return value is the merged file path

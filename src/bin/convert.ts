@@ -26,6 +26,7 @@ interface RunOptions {
   localize: boolean
   embedImages: boolean
   optimizeImages: boolean
+  generateCaptions: boolean
   mergedFilename?: string
 }
 
@@ -56,6 +57,7 @@ export class Converter {
   localize: boolean = false // Whether to retain the original online image link
   embedImages: boolean = false // Whether to embed images as base64 data URIs
   optimizeImages: boolean = false // Whether to optimize images for LLM consumption
+  generateCaptions: boolean = false // Whether to generate image captions using ollama
 
   IMAGE_DIR: string = 'images' // The directory to save images
   MD_FILE_EXT: string = '.md' as const // out file extname
@@ -359,6 +361,7 @@ export class Converter {
       this.localize = options.localize
       this.embedImages = options.embedImages
       this.optimizeImages = options.optimizeImages
+      this.generateCaptions = options.generateCaptions
       this.mergedFilename = options.mergedFilename
     }
 
