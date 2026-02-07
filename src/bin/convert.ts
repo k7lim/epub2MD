@@ -1,4 +1,4 @@
-import { basename, dirname, extname, format, join, parse } from 'node:path'
+import { basename, dirname, extname, format, join, parse, posix as posixPath } from 'node:path'
 import { existsSync, mkdirSync, readv } from 'node:fs'
 import logger, { name } from '../logger'
 import _ from 'lodash'
@@ -6,7 +6,7 @@ import { writeFileSync } from 'write-file-safe'
 
 import parseEpub from '../parseEpub'
 import type { Epub, TOCItem } from '../parseEpub'
-import { checkFileType, convertHTML, fixLinkPath, getClearFilename, resolveHTMLId } from './helper'
+import { checkFileType, convertHTML, fixLinkPath, getClearFilename, getImageMimeType, resolveHTMLId } from './helper'
 import { matchTOC } from '../utils'
 import parseHref from '../parseLink'
 import { Commands, type CommandType } from './cli'
@@ -23,6 +23,7 @@ interface RunOptions {
   cmd: CommandType
   shouldMerge: boolean
   localize: boolean
+  embedImages: boolean
   mergedFilename?: string
 }
 
@@ -39,6 +40,7 @@ export class Converter {
   cmd: CommandType = 'convert' // current using command flag
   shouldMerge: boolean = false// Whether to directly generate the merged file
   localize: boolean = false // Whether to retain the original online image link
+  embedImages: boolean = false // Whether to embed images as base64 data URIs
 
   IMAGE_DIR: string = 'images' // The directory to save images
   MD_FILE_EXT: string = '.md' as const // out file extname
@@ -263,19 +265,31 @@ export class Converter {
         } else {
           if (link.startsWith('http')) {
             resLinks.push(link)
+            if (this.embedImages) return link  // can't embed remote images
+            return './' + this.IMAGE_DIR + '/' + basename(link)
+          }
+          if (this.embedImages) {
+            try {
+              const resolvedImagePath = posixPath.join(posixPath.dirname(filepath), link)
+              const buffer = this.epub!.resolve(resolvedImagePath).asNodeBuffer()
+              const mimeType = getImageMimeType(link)
+              return `data:${mimeType};base64,${buffer.toString('base64')}`
+            } catch (e) {
+              logger.warn(`Failed to embed image "${link}", falling back to file path`)
+            }
           }
           return './' + this.IMAGE_DIR + '/' + basename(link)
         }
       })
 
       // Asynchronously localize http/https images again
-      if (this.localize) {
+      if (this.localize && !this.embedImages) {
         try {
           this.localizeImages(resLinks, join(this.outDir, this.IMAGE_DIR))
         } catch (error) {
           logger.error('Failed to localize the image!', error)
         }
-      } else if (resLinks.length > 0) {
+      } else if (!this.embedImages && resLinks.length > 0) {
         logger.warn('Remote images are detected, you can set --localize to true to localize the remote images')
       }
       content = needAutoCorrect ? require('autocorrect-node').format(content) : content
@@ -306,6 +320,7 @@ export class Converter {
       this.cmd = options.cmd
       this.shouldMerge = options.shouldMerge
       this.localize = options.localize
+      this.embedImages = options.embedImages
       this.mergedFilename = options.mergedFilename
     }
 
@@ -321,6 +336,7 @@ export class Converter {
       // 使用异步版本
       const { type, outFilePath, content } = await this.getFileDataAsync(s)
       if (content.toString() === '') continue;
+      if (type === 'img' && this.embedImages) continue;
 
       if (type === 'md') {
         logger.success(`${num++}: [${basename(outFilePath)}]`)
@@ -356,6 +372,7 @@ export class Converter {
         logger.success(`${num}: [${basename(outFilePath)}]`)
       } else if (extname(outFilePath) !== '.md') {
         //For non-Markdown files (such as images), output is still required.
+        if (this.embedImages) continue;
         writeFileSync(outFilePath, content, { overwrite: true })
       }
     }
