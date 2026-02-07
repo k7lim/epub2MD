@@ -73,3 +73,31 @@ export async function analyzeImage(input: Buffer): Promise<ImageAnalysisResult> 
   const strategy = determineStrategy(metadata)
   return { metadata, strategy, confidence: 1 }
 }
+
+const OLLAMA_BASE_URL = 'http://localhost:11434'
+
+export async function generateCaption(input: Buffer, model = 'qwen3-vl:4b'): Promise<string> {
+  // Check ollama health
+  const healthRes = await fetch(`${OLLAMA_BASE_URL}/api/tags`).catch(() => null)
+  if (!healthRes || !healthRes.ok) {
+    throw new Error('ollama is unavailable')
+  }
+
+  const res = await fetch(`${OLLAMA_BASE_URL}/api/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      prompt: 'Describe this image concisely. Focus on main subject, text content, purpose. Under 100 words.',
+      images: [input.toString('base64')],
+      stream: false,
+    }),
+  })
+
+  if (!res.ok) {
+    return ''
+  }
+
+  const data = await res.json() as { response?: string }
+  return (data.response ?? '').trim()
+}
