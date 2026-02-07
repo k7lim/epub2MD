@@ -68,6 +68,8 @@ export async function optimizeRasterImage(input: Buffer, maxDimension = 768, qua
     .toBuffer()
 }
 
-export function analyzeImage(_buffer: Buffer): Promise<ImageAnalysisResult> {
-  throw new Error('Not implemented')
+export async function analyzeImage(input: Buffer): Promise<ImageAnalysisResult> {
+  const metadata = await extractMetadata(input)
+  const strategy = determineStrategy(metadata)
+  return { metadata, strategy, confidence: 1 }
 }
