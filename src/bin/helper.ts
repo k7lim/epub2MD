@@ -86,6 +86,19 @@ export function getImageMimeType(filepath: string): string {
   return mimeTypes[ext] || 'application/octet-stream'
 }
 
+export function getImageMimeTypeFromFormat(format: string): string {
+  const normalized = format.toLowerCase()
+  const mimeTypes: Record<string, string> = {
+    jpeg: 'image/jpeg',
+    jpg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    svg: 'image/svg+xml',
+  }
+  return mimeTypes[normalized] || 'image/png'
+}
+
 export function resolveHTMLId(fileName: string) {
   return fileName.replace(/\.x?html?(?:.*)/, '')
 }
