@@ -19,6 +19,7 @@ export const Commands = {
   sections: 'sections',
   merge: 'merge',
   localize: 'localize',
+  embedImages: 'embed-images',
 } as const
 
 export type CommandType = (typeof Commands)[keyof typeof Commands]
@@ -37,6 +38,11 @@ const commands: [CommandType, string, (boolean | string)?][] = [
   [
     Commands.localize,
     'Retain the original online link and do not convert it to a local path',
+    false,
+  ],
+  [
+    Commands.embedImages,
+    'Embed images as base64 data URIs in markdown',
     false,
   ],
 ]
@@ -102,6 +108,7 @@ if (!hasRun && flags[Commands.unzip]) {
         mergedFilename: undefined,
         shouldMerge: false,
         localize: false,
+        embedImages: false,
       })
       .then((outDir) => {
         logger.info(`Unzip successful! output: ${outDir}`)
@@ -208,6 +215,9 @@ async function run(cmd: CommandType) {
     // Check whether to retain original image links
     const localize = flags.localize === true
 
+    // Check whether to embed images as base64 data URIs
+    const embedImages = flags.embedImages === true
+
     // Process multiple files if wildcards were expanded
     if (epubFiles.length > 1) {
       logger.info(`Found ${epubFiles.length} files matching pattern "${epubPath}"`)
@@ -228,6 +238,7 @@ async function run(cmd: CommandType) {
           mergedFilename,
           shouldMerge,
           localize,
+          embedImages,
         })
 
         // If direct merge, return value is the merged file path
