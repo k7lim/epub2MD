@@ -312,7 +312,10 @@ export class Converter {
         try {
           const analysis = await analyzeImage(buffer)
           const optimized = await processImageByStrategy(buffer, analysis)
-          const mimeType = getImageMimeTypeFromFormat(analysis.metadata.format)
+          // optimizeRasterImage always outputs JPEG; only KEEP_AS_IS preserves original format
+          const mimeType = analysis.strategy === ImageStrategy.KEEP_AS_IS
+            ? getImageMimeTypeFromFormat(analysis.metadata.format)
+            : 'image/jpeg'
           const dataUri = `data:${mimeType};base64,${optimized.toString('base64')}`
 
           let altText = ''
