@@ -24,6 +24,7 @@ interface RunOptions {
   shouldMerge: boolean
   localize: boolean
   embedImages: boolean
+  optimizeImages: boolean
   mergedFilename?: string
 }
 
@@ -41,6 +42,7 @@ export class Converter {
   shouldMerge: boolean = false// Whether to directly generate the merged file
   localize: boolean = false // Whether to retain the original online image link
   embedImages: boolean = false // Whether to embed images as base64 data URIs
+  optimizeImages: boolean = false // Whether to optimize images for LLM consumption
 
   IMAGE_DIR: string = 'images' // The directory to save images
   MD_FILE_EXT: string = '.md' as const // out file extname
@@ -321,6 +323,7 @@ export class Converter {
       this.shouldMerge = options.shouldMerge
       this.localize = options.localize
       this.embedImages = options.embedImages
+      this.optimizeImages = options.optimizeImages
       this.mergedFilename = options.mergedFilename
     }
 
