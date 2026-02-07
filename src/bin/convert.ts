@@ -4,6 +4,7 @@ import logger, { name } from '../logger'
 import _ from 'lodash'
 import { writeFileSync } from 'write-file-safe'
 
+import { ImageStrategy, optimizeRasterImage, type ImageAnalysisResult } from '../imageProcessing.js'
 import parseEpub from '../parseEpub'
 import type { Epub, TOCItem } from '../parseEpub'
 import { checkFileType, convertHTML, fixLinkPath, getClearFilename, getImageMimeType, resolveHTMLId } from './helper'
@@ -26,6 +27,18 @@ interface RunOptions {
   embedImages: boolean
   optimizeImages: boolean
   mergedFilename?: string
+}
+
+async function processImageByStrategy(buffer: Buffer, analysis: ImageAnalysisResult): Promise<Buffer> {
+  switch (analysis.strategy) {
+    case ImageStrategy.RASTER_OPTIMIZE:
+      return optimizeRasterImage(buffer)
+    case ImageStrategy.CONVERT_TO_SVG:
+      logger.info('SVG conversion not yet implemented, falling back to raster optimization')
+      return optimizeRasterImage(buffer)
+    case ImageStrategy.KEEP_AS_IS:
+      return buffer
+  }
 }
 
 export class Converter {
