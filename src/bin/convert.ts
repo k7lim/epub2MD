@@ -4,10 +4,10 @@ import logger, { name } from '../logger'
 import _ from 'lodash'
 import { writeFileSync } from 'write-file-safe'
 
-import { ImageStrategy, optimizeRasterImage, type ImageAnalysisResult } from '../imageProcessing.js'
+import { analyzeImage, ImageStrategy, optimizeRasterImage, type ImageAnalysisResult } from '../imageProcessing'
 import parseEpub from '../parseEpub'
 import type { Epub, TOCItem } from '../parseEpub'
-import { checkFileType, convertHTML, fixLinkPath, getClearFilename, getImageMimeType, resolveHTMLId } from './helper'
+import { checkFileType, convertHTML, fixLinkPath, getClearFilename, getImageMimeType, getImageMimeTypeFromFormat, resolveHTMLId } from './helper'
 import { matchTOC } from '../utils'
 import parseHref from '../parseLink'
 import { Commands, type CommandType } from './cli'
@@ -234,6 +234,9 @@ export class Converter {
       // When merging into a single file, perform link processing.
       const linkStartSep = this.shouldMerge ? '#' : './'
 
+      // Collect images that need async optimization
+      const pendingOptimizations: { placeholder: string; buffer: Buffer }[] = []
+
       // First, synchronously replace the internal images of the epub with those in./images/xxx
       content = fixLinkPath(content, (link, isText) => {
         if (isText) {
@@ -287,6 +290,11 @@ export class Converter {
             try {
               const resolvedImagePath = posixPath.join(posixPath.dirname(filepath), link)
               const buffer = this.epub!.resolve(resolvedImagePath).asNodeBuffer()
+              if (this.optimizeImages) {
+                const placeholder = `__OPTIMIZE_IMAGE_${pendingOptimizations.length}__`
+                pendingOptimizations.push({ placeholder, buffer })
+                return placeholder
+              }
               const mimeType = getImageMimeType(link)
               return `data:${mimeType};base64,${buffer.toString('base64')}`
             } catch (e) {
@@ -296,6 +304,20 @@ export class Converter {
           return './' + this.IMAGE_DIR + '/' + basename(link)
         }
       })
+
+      // Async pass: optimize collected images and replace placeholders
+      for (const { placeholder, buffer } of pendingOptimizations) {
+        try {
+          const analysis = await analyzeImage(buffer)
+          const optimized = await processImageByStrategy(buffer, analysis)
+          const mimeType = getImageMimeTypeFromFormat(analysis.metadata.format)
+          content = content.replace(placeholder, `data:${mimeType};base64,${optimized.toString('base64')}`)
+        } catch (e) {
+          logger.warn(`Image optimization failed, falling back to original`)
+          const mimeType = 'image/png'
+          content = content.replace(placeholder, `data:${mimeType};base64,${buffer.toString('base64')}`)
+        }
+      }
 
       // Asynchronously localize http/https images again
       if (this.localize && !this.embedImages) {
