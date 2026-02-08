@@ -1,141 +1,163 @@
-# 📖 epub2md
+# epub2md
 
-Even though the package is primarily intended for CLI is to convert EPUB to Markdown, but it can be used programmatically.
+CLI tool that converts EPUB ebooks to Markdown. Can also be used as a Node.js library.
 
-主要的目标是转换 epub 为 多个 markdown 文件，或者合并为 单个 markdown 文件，可以处理其中的远程图片资源；当然了也可以当做 epub 的解析器库使用.
+## Quickstart
 
-## Main Functions
+### Prerequisites
 
-- **Convert EPUB to Markdown**: By default, convert and output numbered markdown files in sequence.
-- **Autocorrection**: Have option to Handle spaces and punctuation between Chinese and English as You Need.
-- **Merge Chapters**: Optionally merge all markdown files into a single Markdown file, Support link jumping.
-- **Image Processing**:
-  - Retain the original online image links.
-  - Download and localize online images (save remote images locally).
-- **View Information**: Easy to View the basic information, structure, and chapters of the EPUB.
-- **Extraction Function**: Dont need convert, just extract the useful contents of the EPUB file.
+- **Node.js** >= 18.0
+- **npm** (or **pnpm**)
 
-## Global Install for CLI
+### Install from source (Linux / macOS)
 
 ```sh
-# node global cli
-$ npm install epub2md -g
+git clone https://github.com/uxiew/epub2MD.git
+cd epub2MD
+npm install
+npm run build
+npm link
 ```
 
-## Development Install
+After `npm link`, the `epub2md` command is available globally on your `PATH`:
 
 ```sh
-# for node
-$ npm install epub2md
-
-# for deno
-$ deno add @xw/epub2md
-
-# from GitHub Packages Registry
-$ npm install @uxiew/epub2md
+epub2md --help
 ```
 
-## CLI
+> **macOS note:** If you use a Node version manager (nvm, fnm, volta), `npm link` installs into that manager's bin directory, which is already on your `PATH`. If you installed Node via Homebrew, the link lands in `/usr/local/bin` (Intel) or `/opt/homebrew/bin` (Apple Silicon) — both are on the default `PATH`.
+>
+> **Linux sandbox note:** In sandboxed environments the system Node bin directory (e.g. `/usr/lib/node_modules/.bin` or wherever `npm prefix -g` points) is typically already on your `PATH`. Run `npm prefix -g` to verify.
 
-```bash
-# Show usage help
-$ epub2md -h
+### Install from npm
 
-# Convert directly to markdown format
-$ epub2md ../../fixtures/zhihu.epub
-# or use -m
-$ epub2md -m ../../fixtures/zhihu.epub
+```sh
+# global install — puts epub2md on your PATH
+npm install -g epub2md
 
-# Convert multiple files using wildcards
-$ epub2md "fixtures/*.epub"
-$ epub2md "books/fiction-*.epub"
-$ epub2md "library/file-[123].epub"
+# or with pnpm
+pnpm add -g epub2md
+```
 
-# Convert multiple files with merge (each file gets its own merged output)
-$ epub2md "fixtures/*.epub" --merge
+### Install as a library
 
-# Note: Quotes are required around patterns with wildcards to prevent shell expansion
+```sh
+npm install epub2md
 
-# Convert to markdown and automatically correct spaces and punctuation between Chinese and English (CLI only)
-$ epub2md -M ../../fixtures/zhihu.epub
+# or for Deno
+deno add @xw/epub2md
+```
 
-# Convert and directly generate a single merged markdown file (no intermediate files)
-$ epub2md -m ../../fixtures/zhihu.epub --merge
-# You can also use the epub file path as the first parameter directly
-$ epub2md ../../fixtures/zhihu.epub --merge
+## Features
 
-# Use --merge=filename.md
-$ epub2md ../../fixtures/zhihu.epub --merge="merged-book.md"
+- **Convert EPUB to Markdown** — numbered markdown files in chapter order
+- **Merge chapters** — combine all chapters into a single markdown file with link navigation
+- **Autocorrect** — fix spacing/punctuation between CJK and Latin characters
+- **Image handling:**
+  - Retain original online image links (default)
+  - Download and localize remote images (`--localize`)
+  - Embed images as base64 data URIs (`--embed-images`)
+  - Optimize images for LLM vision models (`--optimize-images`) — resizes photos to ~768px, classifies diagrams vs photos
+  - Generate image captions with ollama (`--generate-captions`) — requires `ollama` running locally with `qwen3-vl:4b`
+- **Wildcard support** — convert multiple EPUBs with glob patterns
+- **Inspect EPUBs** — view info, structure, and chapter listings
+- **Extract** — unzip EPUB contents without converting
 
-# By default, DONT downloaded. Basically, the images in the epub are already included, so there is no need to download.
-# However, some epub image links are remote, You will see some warning，maybe they need to be downloaded.
-# Download and localize online images (download remote images to local) (need node > 18.0)
-$ epub2md ../../fixtures/zhihu.epub --localize
+## CLI Usage
 
-# Download and localize online images, while merging all chapters into a single file
-$ epub2md ../../fixtures/zhihu.epub --merge --localize
+```sh
+# Show help
+epub2md -h
+
+# Convert an EPUB to markdown files
+epub2md book.epub
+
+# Convert with autocorrect (CJK/Latin spacing)
+epub2md -M book.epub
+
+# Merge all chapters into one markdown file
+epub2md book.epub --merge
+epub2md book.epub --merge="output.md"
+
+# Download remote images to local
+epub2md book.epub --localize
+
+# Embed images as base64 data URIs
+epub2md book.epub --embed-images
+
+# Optimize embedded images for LLM consumption (implies --embed-images)
+epub2md book.epub --optimize-images
+
+# Optimize and generate captions (requires ollama; implies --embed-images)
+epub2md book.epub --optimize-images --generate-captions
+
+# Combine merge + optimize
+epub2md book.epub --merge --optimize-images
+
+# Convert multiple files with wildcards (quotes required)
+epub2md "books/*.epub"
+epub2md "books/*.epub" --merge
 
 # Merge existing markdown files in a directory
-$ epub2md --merge ./path/to/markdown/dir
+epub2md --merge ./path/to/markdown/dir
 
-# Show additional information
-$ epub2md -u ../../fixtures/zhihu.epub  # Extract epub
-$ epub2md -i ../../fixtures/zhihu.epub  # Show basic information
-$ epub2md -S ../../fixtures/zhihu.epub  # Show structure information
-$ epub2md -s ../../fixtures/zhihu.epub  # Show chapter information
+# Inspect an EPUB
+epub2md -i book.epub    # basic info
+epub2md -S book.epub    # structure
+epub2md -s book.epub    # sections/chapters
+
+# Extract EPUB without converting
+epub2md -u book.epub
 ```
 
-## Usage
+## Library Usage
 
 ```js
 import { parseEpub } from 'epub2md'
 
 const epubObj = await parseEpub('/path/to/file.epub')
-
-console.log('epub content:', epubObj)
+console.log(epubObj)
 ```
 
-### parseEpub(target: string | buffer, options ?: ParserOptions): EpubObject
+### `parseEpub(target, options?)`
 
-#### target
+**target** — `string | Buffer` — file path or buffer of the EPUB file.
 
-type: `string` or`buffer`
+**options** — `ParserOptions`:
 
-It can be the path to the file or file's binary string or buffer
+| Option | Type | Description |
+|---|---|---|
+| `type` | `'binaryString' \| 'path' \| 'buffer'` | Force input type (auto-detected if omitted) |
+| `expand` | `boolean` | Expand sections |
+| `convertToMarkdown` | `(html: string) => string` | Custom HTML-to-Markdown converter |
 
-#### options: `ParserOptions`
+**Returns** an `EpubObject` with:
 
-- type ?: 'binaryString' | 'path' | 'buffer'
+- `info` — book metadata
+- `structure` — parsed table of contents
+- `sections` — array of chapters, each with:
+  - `.toMarkdown()` — convert to markdown
+  - `.toHtmlObjects()` — convert to HTML objects (resolves `src` to base64, adjusts `href` to `#{sectionId},{hash}`)
 
-It forces the parser to treat supplied target as the defined type, if not defined the parser itself will decide how to treat the file(useful when you are not sure if the path is valid).
+## Development
 
-- expand ?: boolean
-- convertToMarkdown ?: (htmlstr: string) => string
-
-  use custom convert function, you can use turndown or node-html-markdown.etc.
-
-#### EpubObject
-
-The return value is an object which contains`structure`, `sections`, `info`(private property names start with `_`.I don't recommend using them, since they are subscribed to change).
-
-`structure` is the parsed `toc` of epub file, they contain information about how the book is constructed.
-
-`sections` is an array of chapters or sections under chapters, they are referred in `structure`.Each section object contains the raw html string and a few handy methods.
-
-- `Section.prototype.toMarkdown`: convert to markdown object.
-
-- `Section.prototype.toHtmlObjects`: convert to html object. And a note about `src` and`href`, the`src` and`href` in raw html stay untouched, but the `toHtmlObjects` method resolves `src` to base64 string, and alters `href` so that they make sense in the parsed epub.And the parsed `href` is something like`#{sectionId},{hash}`.
-
-## 发布流程：
-
-1. 本地发版 ：运行 `pnpm release` （或 release:patch / minor / major ）。会自动更新版本号、生成 CHANGELOG 并打 git tag。
-2. 推送 ：运行 `git push --follow-tags` 。这会将提交和 tags 推送到 GitHub，触发 CI。
+```sh
+git clone https://github.com/uxiew/epub2MD.git
+cd epub2MD
+pnpm install
+pnpm run build
+pnpm test
+```
 
 ## How to contribute
 
-- Raise an issue in the issue section.
-- PRs are the best. ❤️
+- Raise an issue in the [issue tracker](https://github.com/uxiew/epub2MD/issues).
+- PRs are welcome.
 
 ## Credits
 
 [gaoxiaoliangz/epub-parser](https://github.com/gaoxiaoliangz/epub-parser)
+
+## License
+
+[MIT](LICENSE)
