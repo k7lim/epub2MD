@@ -200,6 +200,36 @@ export class Converter {
     if (downloadTasks.length) await Promise.all(downloadTasks)
   }
 
+  /**
+   * Resolve an image buffer from the EPUB, trying multiple path strategies:
+   * 1. Relative to the referring chapter file (handles ../images/foo.png)
+   * 2. Direct path as-is (handles paths relative to OPF root like assets/foo.png)
+   * 3. Manifest lookup by filename (fallback for any other convention)
+   */
+  private resolveImageBuffer(chapterPath: string, link: string): Buffer {
+    // Strategy 1: resolve relative to the chapter file's directory
+    try {
+      const relativePath = posixPath.join(posixPath.dirname(chapterPath), link)
+      return this.epub!.resolve(relativePath).asNodeBuffer()
+    } catch { /* continue */ }
+
+    // Strategy 2: try the link directly (already relative to OPF root)
+    try {
+      return this.epub!.resolve(link).asNodeBuffer()
+    } catch { /* continue */ }
+
+    // Strategy 3: find image in manifest by filename
+    const linkBasename = basename(link)
+    const manifestItem = this.epub!.getManifest().find(
+      (item: { href: string }) => basename(item.href) === linkBasename
+    )
+    if (manifestItem) {
+      return this.epub!.resolve(manifestItem.href).asNodeBuffer()
+    }
+
+    throw new Error(`Image not found in EPUB: ${link}`)
+  }
+
   private async getFileDataAsync(structure: Structure, handleContent?: (content: string) => string) {
     let { id, type, filepath, outpath, orderLabel } = structure
     let content: Buffer | string = '',
@@ -278,8 +308,7 @@ export class Converter {
           }
           if (this.embedImages) {
             try {
-              const resolvedImagePath = posixPath.join(posixPath.dirname(filepath), link)
-              const buffer = this.epub!.resolve(resolvedImagePath).asNodeBuffer()
+              const buffer = this.resolveImageBuffer(filepath, link)
               if (this.optimizeImages) {
                 const placeholder = `__OPTIMIZE_IMAGE_${pendingOptimizations.length}__`
                 pendingOptimizations.push({ placeholder, buffer })
