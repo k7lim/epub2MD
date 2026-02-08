@@ -229,14 +229,15 @@ async function run(cmd: CommandType) {
     // Check whether to retain original image links
     const localize = flags.localize === true
 
-    // Check whether to embed images as base64 data URIs
-    const embedImages = flags.embedImages === true
-
     // Check whether to optimize images for LLM consumption
     const optimizeImages = flags.optimizeImages === true
 
     // Check whether to generate image captions using ollama
     const generateCaptions = flags.generateCaptions === true
+
+    // Check whether to embed images as base64 data URIs
+    // --optimize-images and --generate-captions both require embedding
+    const embedImages = flags.embedImages === true || optimizeImages || generateCaptions
 
     // Process multiple files if wildcards were expanded
     if (epubFiles.length > 1) {
