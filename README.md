@@ -35,7 +35,7 @@ epub2md --help
   - Download and localize remote images (`--localize`)
   - Embed images as base64 data URIs (`--embed-images`)
   - Optimize images for LLM vision models (`--optimize-images`) — resizes photos to ~768px, classifies diagrams vs photos
-  - Generate image captions with ollama (`--generate-captions`) — requires `ollama` running locally with `qwen3-vl:4b`
+  - Generate image captions with ollama (`--generate-captions`) — works independently or combined with embedding flags
 - **Wildcard support** — convert multiple EPUBs with glob patterns
 - **Inspect EPUBs** — view info, structure, and chapter listings
 - **Extract** — unzip EPUB contents without converting
@@ -65,7 +65,10 @@ epub2md book.epub --embed-images
 # Optimize embedded images for LLM consumption (implies --embed-images)
 epub2md book.epub --optimize-images
 
-# Optimize and generate captions (requires ollama; implies --embed-images)
+# Generate captions only (text-only LLM workflow)
+epub2md book.epub --generate-captions
+
+# Optimize and generate captions (multimodal LLM workflow)
 epub2md book.epub --optimize-images --generate-captions
 
 # Combine merge + optimize

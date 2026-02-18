@@ -9,7 +9,10 @@ Personal fork with LLM-optimized image processing features:
 ### Features
 * **--embed-images** — Embed images as base64 data URIs
 * **--optimize-images** — Optimize images for LLM vision models (implies --embed-images)
-* **--generate-captions** — Generate image captions via ollama (implies --embed-images)
+* **--generate-captions** — Generate image captions via ollama (independent of embedding)
+
+### Breaking Changes
+* **--generate-captions** no longer implies `--embed-images`; add `--embed-images` or `--optimize-images` for embedding
 
 ### Fixes
 * EPUB image resolution using multiple path strategies

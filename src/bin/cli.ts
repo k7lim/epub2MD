@@ -54,7 +54,7 @@ const commands: [CommandType, string, (boolean | string)?][] = [
   ],
   [
     Commands.generateCaptions,
-    'Generate image captions using ollama (implies --embed-images; requires ollama with qwen3-vl:4b)',
+    'Generate image captions using ollama (requires ollama with qwen3-vl:4b)',
     false,
   ],
 ]
@@ -236,12 +236,11 @@ async function run(cmd: CommandType) {
     const generateCaptions = flags.generateCaptions === true
 
     // Check whether to embed images as base64 data URIs
-    // --optimize-images and --generate-captions both require embedding
-    const embedImages = flags.embedImages === true || optimizeImages || generateCaptions
+    // Only --optimize-images requires embedding (captions are now independent)
+    const embedImages = flags.embedImages === true || optimizeImages
 
-    if (embedImages && !flags.embedImages) {
-      const impliedBy = [optimizeImages && '--optimize-images', generateCaptions && '--generate-captions'].filter(Boolean).join(' and ')
-      logger.warn(`${impliedBy} requires image embedding; --embed-images has been enabled automatically`)
+    if (optimizeImages && !flags.embedImages) {
+      logger.warn('--optimize-images requires image embedding; --embed-images has been enabled automatically')
     }
 
     // Process multiple files if wildcards were expanded

@@ -256,6 +256,8 @@ export class Converter {
 
       // Collect images that need async optimization
       const pendingOptimizations: { placeholder: string; buffer: Buffer }[] = []
+      // Collect images that need caption-only processing (no embedding)
+      const pendingCaptions: { placeholder: string; buffer: Buffer; originalRef: string }[] = []
 
       // First, synchronously replace the internal images of the epub with those in./images/xxx
       content = fixLinkPath(content, (link, isText) => {
@@ -319,6 +321,18 @@ export class Converter {
             } catch (e) {
               logger.warn(`Failed to embed image "${link}", falling back to file path`)
             }
+          } else if (this.generateCaptions) {
+            // Caption-only path: resolve image for captioning, keep original file reference
+            try {
+              const buffer = this.resolveImageBuffer(filepath, link)
+              const placeholder = `__CAPTION_IMAGE_${pendingCaptions.length}__`
+              const originalRef = './' + this.IMAGE_DIR + '/' + basename(link)
+              pendingCaptions.push({ placeholder, buffer, originalRef })
+              return placeholder
+            } catch (e) {
+              logger.warn(`Failed to resolve image "${link}" for captioning`)
+              return './' + this.IMAGE_DIR + '/' + basename(link)
+            }
           }
           return './' + this.IMAGE_DIR + '/' + basename(link)
         }
@@ -341,6 +355,25 @@ export class Converter {
           content = content.replace(
             new RegExp(`!\\[([^\\]]*)\\]\\(${placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`),
             `![](data:${mimeType};base64,${buffer.toString('base64')})`
+          )
+        }
+      }
+
+      // Async pass: generate captions only (no embedding)
+      for (const { placeholder, buffer, originalRef } of pendingCaptions) {
+        try {
+          const result = await optimizeForLLM(buffer, { generateCaption: true })
+          const altText = result.caption ? `Caption: ${result.caption}` : ''
+
+          content = content.replace(
+            new RegExp(`!\\[([^\\]]*)\\]\\(${placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`),
+            `![${altText}](${originalRef})`
+          )
+        } catch (e) {
+          logger.warn(`Caption generation failed for image, keeping original reference`)
+          content = content.replace(
+            new RegExp(`!\\[([^\\]]*)\\]\\(${placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`),
+            `![](${originalRef})`
           )
         }
       }
