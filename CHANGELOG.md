@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+# [2.0.0] - Fork Changes
+
+Personal fork with LLM-optimized image processing features:
+
+### Features
+* **--embed-images** — Embed images as base64 data URIs
+* **--optimize-images** — Optimize images for LLM vision models (implies --embed-images)
+* **--generate-captions** — Generate image captions via ollama (implies --embed-images)
+
+### Fixes
+* EPUB image resolution using multiple path strategies
+* Correct MIME type for optimized images
+
+### Dependencies
+* Uses `img4llm` package (github:k7lim/img4llm) for image processing
+
+---
+
 # [1.5.0](https://github.com/uxiew/epub2MD/compare/v1.4.1...v1.5.0) (2025-11-28)
 
 

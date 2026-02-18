@@ -12,40 +12,17 @@ CLI tool that converts EPUB ebooks to Markdown. Can also be used as a Node.js li
 ### Install from source (Linux / macOS)
 
 ```sh
-git clone https://github.com/uxiew/epub2MD.git
+git clone https://github.com/k7lim/epub2MD.git
 cd epub2MD
-npm install
-npm run build
-npm link
+pnpm install
+pnpm run build
+pnpm link --global
 ```
 
-After `npm link`, the `epub2md` command is available globally on your `PATH`:
+After linking, the `epub2md` command is available globally on your `PATH`:
 
 ```sh
 epub2md --help
-```
-
-> **macOS note:** If you use a Node version manager (nvm, fnm, volta), `npm link` installs into that manager's bin directory, which is already on your `PATH`. If you installed Node via Homebrew, the link lands in `/usr/local/bin` (Intel) or `/opt/homebrew/bin` (Apple Silicon) — both are on the default `PATH`.
->
-> **Linux sandbox note:** In sandboxed environments the system Node bin directory (e.g. `/usr/lib/node_modules/.bin` or wherever `npm prefix -g` points) is typically already on your `PATH`. Run `npm prefix -g` to verify.
-
-### Install from npm
-
-```sh
-# global install — puts epub2md on your PATH
-npm install -g epub2md
-
-# or with pnpm
-pnpm add -g epub2md
-```
-
-### Install as a library
-
-```sh
-npm install epub2md
-
-# or for Deno
-deno add @xw/epub2md
 ```
 
 ## Features
