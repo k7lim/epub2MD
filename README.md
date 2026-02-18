@@ -126,6 +126,22 @@ pnpm run build
 pnpm test
 ```
 
+### Re-syncing with Upstream
+
+This is a personal fork. To pull in changes from the original:
+
+```sh
+# One-time setup (if not already configured)
+git remote add upstream https://github.com/uxiew/epub2MD.git
+
+# Sync with upstream
+git fetch upstream
+git merge upstream/main
+
+# Resolve conflicts if any, then push
+git push origin main
+```
+
 ## How to contribute
 
 - Raise an issue in the [issue tracker](https://github.com/uxiew/epub2MD/issues).
