@@ -162,4 +162,32 @@ describe(`Global CLI runner`, () => {
             }
         }
     })
+
+    it('Run CLI with --optimize-for-llm does not embed base64 data URLs', async () => {
+        const epubPath = './fixtures/wells.epub'
+        const outputDir = './fixtures/wells'
+        const outputFile = path.join(outputDir, 'wells-merged.md')
+
+        try {
+            if (fs.existsSync(outputDir)) {
+                await rmdir(outputDir, { recursive: true, force: true })
+            }
+
+            const res = safeExecSync(`EPUB2MD_NO_DOTENV=1 node ${cli} ${epubPath} --merge --optimize-for-llm`)
+            expect(res).toMatch('Merging successful!')
+            expect(fs.existsSync(outputFile)).toBe(true)
+
+            const content = fs.readFileSync(outputFile, 'utf8')
+            expect(content).not.toMatch('data:image/')
+            expect(content).toMatch('.llm.jpg')
+
+            const imagesDir = path.join(outputDir, 'images')
+            const images = fs.existsSync(imagesDir) ? fs.readdirSync(imagesDir) : []
+            expect(images.some((f) => f.endsWith('.llm.jpg'))).toBe(true)
+        } finally {
+            if (fs.existsSync(outputDir)) {
+                await rmdir(outputDir, { recursive: true, force: true })
+            }
+        }
+    })
 })

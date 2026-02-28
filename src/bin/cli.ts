@@ -46,6 +46,12 @@ const DEFAULT_COMMAND = Commands.convert
 // define options
 commands.forEach((cmd) => args.option(cmd[0], cmd[1], cmd[2]))
 
+args.option(
+  'optimize-for-llm',
+  'Optimize local EPUB images for LLM use (resize/compress, optional VLM captions/SVG via env)',
+  false,
+)
+
 // @ts-expect-error typedef error
 const flags = args.parse(process.argv, {
   name,
@@ -207,6 +213,7 @@ async function run(cmd: CommandType) {
 
     // Check whether to retain original image links
     const localize = flags.localize === true
+    const optimizeForLlm = flags.optimizeForLlm === true
 
     // Process multiple files if wildcards were expanded
     if (epubFiles.length > 1) {
@@ -228,6 +235,7 @@ async function run(cmd: CommandType) {
           mergedFilename,
           shouldMerge,
           localize,
+          optimizeForLlm,
         })
 
         // If direct merge, return value is the merged file path

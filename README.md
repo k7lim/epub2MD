@@ -75,6 +75,13 @@ $ epub2md ../../fixtures/zhihu.epub --localize
 # Download and localize online images, while merging all chapters into a single file
 $ epub2md ../../fixtures/zhihu.epub --merge --localize
 
+# Optimize extracted EPUB images for LLM usage (no base64 embedding)
+$ epub2md ../../fixtures/zhihu.epub --merge --optimize-for-llm
+
+# Optional: enable VLM captions + semantic SVG (see .env.example)
+$ cp .env.example .env
+$ epub2md ../../fixtures/zhihu.epub --merge --optimize-for-llm
+
 # Merge existing markdown files in a directory
 $ epub2md --merge ./path/to/markdown/dir
 

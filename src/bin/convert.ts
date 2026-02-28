@@ -10,6 +10,7 @@ import { checkFileType, convertHTML, fixLinkPath, getClearFilename, resolveHTMLI
 import { matchTOC } from '../utils'
 import parseHref from '../parseLink'
 import { Commands, type CommandType } from './cli'
+import { optimizeForLlm } from './optimizeForLlm'
 
 interface Structure {
   id: string
@@ -24,6 +25,7 @@ interface RunOptions {
   shouldMerge: boolean
   localize: boolean
   mergedFilename?: string
+  optimizeForLlm?: boolean
 }
 
 export class Converter {
@@ -39,6 +41,7 @@ export class Converter {
   cmd: CommandType = 'convert' // current using command flag
   shouldMerge: boolean = false// Whether to directly generate the merged file
   localize: boolean = false // Whether to retain the original online image link
+  optimizeForLlm: boolean = false // Optimize extracted images + update markdown links
 
   IMAGE_DIR: string = 'images' // The directory to save images
   MD_FILE_EXT: string = '.md' as const // out file extname
@@ -168,7 +171,11 @@ export class Converter {
     if (existsSync(dest)) return // 已存在则跳过
 
     // fetch  > node 18
-    const res = await fetch(url)
+    const timeoutMs = Number(process.env.EPUB2MD_LOCALIZE_TIMEOUT_MS) || 5000
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+
+    const res = await fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer))
     if (!res.ok) throw new Error(`Failed to download image: ${url}`)
 
     // 获取响应的二进制数据
@@ -184,13 +191,25 @@ export class Converter {
    */
   private async localizeImages(links: string[], outDir: string) {
     if (!existsSync(outDir)) mkdirSync(outDir)
-    const downloadTasks: Promise<void>[] = []
-    for (const link of links) {
-      const imgName = basename(link.split('?')[0])
-      const localPath = join(outDir, imgName)
-      downloadTasks.push(this.downloadImage(link, localPath))
+    const concurrency = Math.max(1, Number(process.env.EPUB2MD_LOCALIZE_CONCURRENCY) || 8)
+    let cursor = 0
+
+    const worker = async () => {
+      while (cursor < links.length) {
+        const link = links[cursor++]
+        const imgName = basename(link.split('?')[0])
+        const localPath = join(outDir, imgName)
+        try {
+          await this.downloadImage(link, localPath)
+        } catch (error) {
+          logger.warn(`Failed to download image: ${link}`)
+          logger.warn(error)
+        }
+      }
     }
-    if (downloadTasks.length) await Promise.all(downloadTasks)
+
+    const workers = Array.from({ length: Math.min(concurrency, links.length) }, () => worker())
+    await Promise.all(workers)
   }
 
   private async getFileDataAsync(structure: Structure, handleContent?: (content: string) => string) {
@@ -270,11 +289,9 @@ export class Converter {
 
       // Asynchronously localize http/https images again
       if (this.localize) {
-        try {
-          this.localizeImages(resLinks, join(this.outDir, this.IMAGE_DIR))
-        } catch (error) {
-          logger.error('Failed to localize the image!', error)
-        }
+        void this.localizeImages(resLinks, join(this.outDir, this.IMAGE_DIR)).catch((error) => {
+          logger.warn('Failed to localize the image!', error)
+        })
       } else if (resLinks.length > 0) {
         logger.warn('Remote images are detected, you can set --localize to true to localize the remote images')
       }
@@ -307,16 +324,25 @@ export class Converter {
       this.shouldMerge = options.shouldMerge
       this.localize = options.localize
       this.mergedFilename = options.mergedFilename
+      this.optimizeForLlm = options.optimizeForLlm === true
     }
 
     await this.getManifest(isUnzipOnly)
 
     if (this.shouldMerge && !isUnzipOnly) {
-      return this.generateMergedFile()
+      const outputPath = await this.generateMergedFile()
+      if (this.optimizeForLlm) {
+        await optimizeForLlm({
+          outDir: this.outDir,
+          markdownFiles: [outputPath],
+        })
+      }
+      return outputPath
     }
 
     // Process all chapters
     let num = 1
+    const markdownFiles: string[] = []
     for (const s of this.structure) {
       // 使用异步版本
       const { type, outFilePath, content } = await this.getFileDataAsync(s)
@@ -324,6 +350,7 @@ export class Converter {
 
       if (type === 'md') {
         logger.success(`${num++}: [${basename(outFilePath)}]`)
+        markdownFiles.push(outFilePath)
       }
 
       writeFileSync(
@@ -331,6 +358,13 @@ export class Converter {
         content,
         { overwrite: true }
       )
+    }
+
+    if (this.optimizeForLlm) {
+      await optimizeForLlm({
+        outDir: this.outDir,
+        markdownFiles,
+      })
     }
 
     return this.outDir
